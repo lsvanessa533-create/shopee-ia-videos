@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopee IA Vídeos</title>
+<style>
+body{font-family:Arial;background:#f5f5f5;margin:0;color:#222}
+header{background:#ee4d2d;color:white;padding:24px;border-radius:0 0 20px 20px}
+main{padding:16px;max-width:650px;margin:auto}
+.card{background:white;padding:18px;border-radius:14px;margin:15px 0}
+input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+button{padding:13px;border:0;border-radius:9px;background:#ee4d2d;color:white;font-weight:bold;width:100%;margin-top:8px}
+.small{color:#777;font-size:13px}
+.video{background:#fff4f0;padding:13px;border-radius:10px;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>🎬 Shopee IA Vídeos</h1>
+<p>Seu estúdio de vídeos com inteligência artificial</p>
+</header>
+<main>
+<section class="card">
+<h3>① Adicionar produto</h3>
+<label>Nome do produto</label>
+<input id="produto" placeholder="Ex.: Tênis feminino">
+<label>Descrição e benefícios</label>
+<textarea id="descricao" rows="4" placeholder="Descreva o produto..."></textarea>
+<label>Link da Shopee</label>
+<input id="link" placeholder="Cole o link do produto">
+<label>Estilo dos vídeos</label>
+<select id="estilo">
+<option>Comercial e persuasivo</option>
+<option>Oferta e promoção</option>
+<option>Demonstração do produto</option>
+<option>Dinâmico e viral</option>
+</select>
+<button onclick="criar()">✨ Criar 10 vídeos</button>
+<p class="small" id="status">Pronto para começar.</p>
+</section>
+<section class="card">
+<h3>② Seus vídeos</h3>
+<div id="lista">Seus vídeos aparecerão aqui.</div>
+</section>
+<section class="card">
+<h3>③ Aprovação manual</h3>
+<p class="small">Assista aos vídeos e aprove antes de publicar na Shopee.</p>
+<div id="aprovados">0 vídeos aprovados</div>
+</section>
+</main>
+<script>
+let aprovados=0;
+const ideias=[
+"Apresente o principal benefício do produto.",
+"Mostre um problema e como o produto pode ajudar.",
+"Faça uma demonstração dos detalhes.",
+"Apresente três vantagens reais.",
+"Crie uma apresentação comercial.",
+"Mostre uma situação de uso.",
+"Destaque o design e acabamento.",
+"Mostre para quem o produto é indicado.",
+"Responda uma dúvida comum do comprador.",
+"Finalize com uma chamada para conhecer o produto."
+];
+async function criar(){
+const p=document.getElementById("produto").value.trim();
+const d=document.getElementById("descricao").value.trim();
+const estilo=document.getElementById("estilo").value;
+if(!p){alert("Digite o nome do produto.");return;}
+const lista=document.getElementById("lista");
+const status=document.getElementById("status");
+lista.innerHTML="";
+aprovados=0;
+document.getElementById("aprovados").textContent="0 vídeos aprovados";
+status.textContent="Preparando 10 projetos...";
+for(let i=0;i<10;i++){
+const prompt=`Vídeo vertical para Shopee, com narração feminina em português brasileiro. Produto: ${p}. Descrição: ${d}. Estilo: ${estilo}. Cena: ${ideias[i]} Não invente características, preços ou descontos. Termine convidando a conferir o produto.`;
+const item=document.createElement("div");
+item.className="video";
+item.innerHTML=`<b>Vídeo ${i+1}</b><p>${ideias[i]}</p><button class="aprovar">Aprovar roteiro</button>`;
+item.querySelector("button").onclick=function(){
+if(this.textContent==="Aprovar roteiro"){
+this.textContent="Aprovado ✓";
+aprovados++;
+document.getElementById("aprovados").textContent=aprovados+" roteiros aprovados";
+}
+};
+lista.appendChild(item);
+}
+status.textContent="10 roteiros preparados. A geração dos vídeos reais requer conexão com o serviço de IA.";
+}
+</script>
+</body>
+</html>
