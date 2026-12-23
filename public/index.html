@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -5,20 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shopee IA Vídeos</title>
 <style>
-*{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#f5f5f5;margin:0;color:#222}
-header{background:#ee4d2d;color:white;padding:22px 18px;border-radius:0 0 20px 20px}
-main{padding:14px;max-width:720px;margin:auto}
-.card{background:white;padding:18px;border-radius:14px;margin:14px 0;box-shadow:0 2px 10px #00000008}
-input,textarea,select{width:100%;padding:12px;margin:8px 0 14px;border:1px solid #ddd;border-radius:8px;font-size:16px}
-button{padding:13px;border:0;border-radius:9px;background:#ee4d2d;color:white;font-weight:bold;width:100%;margin-top:8px;font-size:15px}
-button:disabled{opacity:.55}
-.secondary{background:#555}
-.small{color:#777;font-size:13px;line-height:1.45}
-.video{background:#fff4f0;padding:13px;border-radius:10px;margin:12px 0}
-.video video{width:100%;border-radius:8px;margin-top:8px;background:#111}
-.status{padding:10px;border-radius:8px;background:#f7f7f7;margin-top:10px;line-height:1.4}
-a{color:#d94325;overflow-wrap:anywhere}
+body{font-family:Arial;background:#f5f5f5;margin:0;color:#222}
+header{background:#ee4d2d;color:white;padding:22px}
+main{padding:16px;max-width:650px;margin:auto}
+.card{background:white;padding:18px;border-radius:14px;margin:15px 0}
+input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+button{padding:13px;border:0;border-radius:9px;background:#ee4d2d;color:white;font-weight:bold;width:100%;margin-top:8px}
+button:disabled{opacity:.5}
+.small{color:#777;font-size:13px}
+video{width:100%;border-radius:10px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -29,173 +25,165 @@ a{color:#d94325;overflow-wrap:anywhere}
 <main>
 <section class="card">
 <h3>① Adicionar produto</h3>
-<label for="produto">Nome do produto</label>
+<label>Nome do produto</label>
 <input id="produto" placeholder="Ex.: Tênis feminino">
-<label for="descricao">Descrição e benefícios</label>
-<textarea id="descricao" rows="4" placeholder="Descreva o produto e seus benefícios reais..."></textarea>
-<label for="link">Link da Shopee (opcional)</label>
+<label>Descrição e benefícios</label>
+<textarea id="descricao" rows="4" placeholder="Descreva o produto e seus benefícios reais"></textarea>
+<label>Link da Shopee (opcional)</label>
 <input id="link" placeholder="Cole o link do produto">
-<label for="estilo">Estilo dos vídeos</label>
+<label>Estilo do vídeo</label>
 <select id="estilo">
 <option>Comercial e persuasivo</option>
 <option>Oferta e promoção</option>
 <option>Demonstração do produto</option>
 <option>Dinâmico e viral</option>
 </select>
-<label for="voz">Narração</label>
-<select id="voz"><option value="">Voz padrão da Vivideo</option></select>
-<p class="small">A lista de vozes é carregada da Vivideo quando disponível. Escolha uma voz feminina em português, se aparecer.</p>
-<button id="criar" onclick="criar()">✨ Gerar 1 vídeo de teste</button>
-<p class="small" id="status">Conferindo conexão com a Vivideo...</p>
-<div id="conta" class="status small">Consultando conta e créditos...</div>
+<label>Voz da narração</label>
+<select id="voz">
+<option value="">Carregando vozes...</option>
+</select>
+<button id="gerar" onclick="criar()">✨ Gerar 1 vídeo</button>
+<p class="small" id="status">Pronto para começar.</p>
 </section>
 <section class="card">
 <h3>② Seu vídeo</h3>
-<div id="lista">Seu vídeo aparecerá aqui quando for solicitado à Vivideo.</div>
+<div id="resultado">Seu vídeo aparecerá aqui.</div>
 </section>
 <section class="card">
-<h3>③ Aprovação manual</h3>
-<p class="small">Assista ao vídeo e aprove antes de publicar na Shopee. Nada será publicado automaticamente.</p>
-<div id="aprovados">0 vídeos aprovados</div>
+<h3>③ Publicação</h3>
+<p class="small">Assista ao vídeo, aprove e publique manualmente na Shopee.</p>
 </section>
 </main>
 <script>
-let aprovado=false;
 const $=id=>document.getElementById(id);
-function unwrapList(data){
-  if(Array.isArray(data)) return data;
-  for(const key of ["voices","data","items","results"]) if(Array.isArray(data?.[key])) return data[key];
-  return [];
-}
-async function carregarConta(){
-  try{
-    const r=await fetch("/api/account");
-    const data=await r.json();
-    if(!r.ok) throw new Error(data.error||"Não foi possível consultar a conta.");
-    const credits=data.credits ?? data.credit_balance ?? "não informado";
-    $("conta").textContent=`Plano: ${data.plan||"não informado"} · Créditos: ${credits}.`;
-    if(data.links?.upgrade) $("conta").innerHTML+=` <a href="${data.links.upgrade}" target="_blank" rel="noopener">Ver planos</a>`;
-    $("status").textContent="Servidor conectado. Conta Vivideo consultada.";
-  }catch(e){
-    $("conta").textContent="Não foi possível consultar a conta Vivideo: "+e.message;
-    $("status").textContent="Verifique a chave e os registros do servidor no Render.";
-  }
-}
+let carregando=false;
+
 async function carregarVozes(){
   try{
-    const r=await fetch("/api/voices");
+    const r=await fetch("/api/voices?language=pt");
     const data=await r.json();
-    if(!r.ok) throw new Error(data.error||"Falha ao carregar vozes.");
-    const vozes=unwrapList(data);
-    const select=$("voz");
-    const candidatas=vozes.filter(v=>{
-      const gender=String(v.gender||v.sex||"").toLowerCase();
-      const lang=String(v.language||v.locale||v.language_code||"").toLowerCase();
-      return (gender.includes("female")||gender.includes("femin")||gender==="f") &&
-        (!lang || lang.includes("portugu") || lang.includes("pt"));
-    });
-    candidatas.forEach(v=>{
-      const id=v.id||v.voice_id;
+    if(!r.ok) throw new Error(data.error||"Erro ao carregar vozes");
+    const vozes=Array.isArray(data)?data:(data.voices||data.data||[]);
+    $("voz").innerHTML="";
+    const feminina=vozes.filter(v=>
+      /female|feminina|mulher/i.test(
+        String(v.gender||v.name||v.label||"")
+      )
+    );
+    const lista=feminina.length?feminina:vozes;
+    lista.forEach(v=>{
+      const id=v.id||v.voice_id||v.value;
       if(!id)return;
       const op=document.createElement("option");
       op.value=id;
-      op.textContent=v.name||v.display_name||"Voz feminina em português";
-      select.appendChild(op);
+      op.textContent=v.name||v.label||id;
+      $("voz").appendChild(op);
     });
-    if(!candidatas.length){
-      const op=document.createElement("option");
-      op.value="";
-      op.textContent="Voz padrão (lista sem filtro compatível)";
-      select.appendChild(op);
+    if(!lista.length){
+      $("voz").innerHTML='<option value="">Voz padrão</option>';
     }
   }catch(e){
-    $("status").textContent="Não foi possível carregar as vozes: "+e.message;
+    $("voz").innerHTML='<option value="">Voz padrão</option>';
   }
 }
-function criarCartao(i,ideia){
-  const item=document.createElement("div");
-  item.className="video";
-  item.id="video-"+i;
-  item.innerHTML=`<b>Vídeo de teste</b><p class="small">${ideia}</p><div class="status">Enviando solicitação à Vivideo...</div>`;
-  $("lista").replaceChildren(item);
-  return item;
-}
+
 async function criar(){
-  const p=$("produto").value.trim();
-  const d=$("descricao").value.trim();
-  const estilo=$("estilo").value;
-  const link=$("link").value.trim();
-  if(!p){alert("Digite o nome do produto.");return;}
-  const btn=$("criar");
-  btn.disabled=true;
-  aprovado=false;
-  $("aprovados").textContent="0 vídeos aprovados";
-  $("lista").textContent="";
-  $("status").textContent="Enviando um vídeo de teste para a Vivideo...";
-  const ideia="Apresente o benefício principal, demonstre o produto e convide a pessoa a conferir a oferta.";
-  const item=criarCartao(1,ideia);
-  const box=item.querySelector(".status");
-  const prompt=`Crie um vídeo vertical de 15 segundos para divulgar um produto na Shopee, em português brasileiro, com apresentadora e narração feminina quando disponível. Produto: ${p}. Descrição e benefícios informados: ${d||"Use somente o nome do produto; não invente características."}. Estilo: ${estilo}. ${link?"Link de referência do produto: "+link+".":""} Apresente o benefício principal, mostre o produto de forma atraente e finalize convidando a conferir o produto na Shopee. Não invente preço, desconto, avaliações, especificações ou benefícios que não foram informados.`;
+  if(carregando)return;
+  const produto=$("produto").value.trim();
+  const descricao=$("descricao").value.trim();
+  if(!produto){
+    alert("Digite o nome do produto.");
+    return;
+  }
+  if(!descricao){
+    alert("Descreva o produto e seus benefícios.");
+    return;
+  }
+
+  carregando=true;
+  $("gerar").disabled=true;
+  $("resultado").textContent="Preparando seu vídeo...";
+  $("status").textContent="Enviando pedido para a inteligência artificial.";
+
+  const prompt=
+`Crie um vídeo publicitário vertical para Shopee, com aproximadamente 30 segundos.
+Produto: ${produto}.
+Descrição fornecida: ${descricao}.
+Estilo: ${$("estilo").value}.
+Idioma: português brasileiro.
+Use narração natural e persuasiva, imagens adequadas ao produto, música e legendas.
+Não invente características, preços, descontos ou resultados.
+Apresente os benefícios informados e termine convidando o público a conhecer o produto.`;
+
   try{
-    const payload={prompt,mode:"auto",duration_seconds:15};
-    if($("voz").value) payload.voice_id=$("voz").value;
-    const r=await fetch("/api/videos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    const created=await r.json();
-    if(!r.ok) throw new Error(created.error||`Erro HTTP ${r.status}`);
-    const video=created.video||created.data||created;
-    if(!video.id) throw new Error("A Vivideo respondeu, mas não retornou o identificador do vídeo.");
-    box.textContent=`Solicitação recebida. Status: ${video.status||"processando"}. ID: ${video.id}`;
-    if(video.status==="preview"){
-      const upgrade=video.preview?.upgrade_url||"https://app.vivideo.ai/upgrade";
-      box.innerHTML=`A Vivideo criou uma prévia, mas não iniciou a renderização completa na conta atual. <a href="${upgrade}" target="_blank" rel="noopener">Ver opções para liberar a renderização</a>.`;
-      if(video.preview?.image_url){
-        const img=document.createElement("img");img.src=video.preview.image_url;img.alt="Prévia do projeto";img.style="width:100%;filter:blur(5px);margin-top:8px;border-radius:8px";item.appendChild(img);
-      }
-      $("status").textContent="A API respondeu com uma prévia. Nenhum MP4 foi gerado.";
-      return;
-    }
-    $("status").textContent="Vídeo solicitado. Aguardando a renderização...";
-    await acompanhar(video.id,box,item,video.poll_interval_seconds||5);
+    const resposta=await fetch("/api/videos",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        prompt,
+        duration_sec:30,
+        aspect_ratio:"9:16",
+        language:"pt",
+        voice:$("voz").value||undefined,
+        subtitles:true,
+        ai_images:false
+      })
+    });
+
+    const dados=await resposta.json();
+    if(!resposta.ok)throw new Error(dados.error||"Falha ao criar vídeo");
+
+    const id=dados.id||dados.video_id;
+    if(!id)throw new Error("A Vaideo não retornou o identificador do vídeo.");
+
+    $("status").textContent="Vídeo enviado! Aguardando renderização...";
+    await acompanhar(id);
   }catch(e){
-    box.textContent="Não foi possível gerar o vídeo: "+e.message;
-    $("status").textContent="A geração falhou. Consulte os Logs do Render para ver o erro completo.";
+    $("status").textContent="Não foi possível gerar o vídeo.";
+    $("resultado").textContent=e.message;
   }finally{
-    btn.disabled=false;
+    carregando=false;
+    $("gerar").disabled=false;
   }
 }
-async function acompanhar(id,box,item,intervalo){
-  for(let tentativa=0;tentativa<60;tentativa++){
-    await new Promise(resolve=>setTimeout(resolve,Math.max(5,Number(intervalo)||5)*1000));
+
+async function acompanhar(id){
+  for(let tentativa=0;tentativa<32;tentativa++){
+    await new Promise(resolve=>setTimeout(resolve,15000));
     const r=await fetch("/api/videos/"+encodeURIComponent(id));
-    const data=await r.json();
-    if(!r.ok) throw new Error(data.error||`Falha ao consultar vídeo (HTTP ${r.status})`);
-    const video=data.video||data.data||data;
-    box.textContent=`Status da Vivideo: ${video.status||"processando"}${video.progress?.percent!=null?" · "+video.progress.percent+"%":""}`;
-    if(video.status==="completed"&&video.video_url){
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Erro ao consultar vídeo");
+
+    const status=String(d.status||"").toLowerCase();
+    $("status").textContent="Processando vídeo: "+status;
+
+    if(status==="completed"){
+      const url=d.video_url||d.url;
+      if(!url)throw new Error("Vídeo concluído, mas o endereço do MP4 não foi informado.");
+      $("resultado").innerHTML="";
       const player=document.createElement("video");
-      player.controls=true;player.playsInline=true;player.src=video.video_url;
-      item.appendChild(player);
-      const a=document.createElement("a");a.href=video.video_url;a.target="_blank";a.rel="noopener";a.textContent="Abrir ou baixar vídeo MP4";a.style="display:block;margin-top:10px";
-      item.appendChild(a);
-      const b=document.createElement("button");b.textContent="Aprovar vídeo";b.onclick=()=>{aprovado=true;$("aprovados").textContent="1 vídeo aprovado";b.textContent="Aprovado ✓";b.disabled=true;};item.appendChild(b);
-      $("status").textContent="Vídeo renderizado com sucesso! Assista e aprove manualmente.";
+      player.controls=true;
+      player.playsInline=true;
+      player.src=url;
+      $("resultado").appendChild(player);
+      const link=document.createElement("a");
+      link.href=url;
+      link.target="_blank";
+      link.textContent="Abrir ou baixar vídeo";
+      link.style.display="block";
+      link.style.marginTop="12px";
+      $("resultado").appendChild(link);
+      $("status").textContent="Vídeo concluído! Assista e aprove.";
       return;
     }
-    if(video.status==="preview"){
-      const u=video.preview?.upgrade_url||"https://app.vivideo.ai/upgrade";
-      box.innerHTML=`Projeto em prévia. <a href="${u}" target="_blank" rel="noopener">Ver opções de renderização</a>.`;
-      return;
-    }
-    if(video.status==="failed") throw new Error(video.error?.message||"A Vivideo informou que a renderização falhou.");
-    if(!["queued","processing"].includes(video.status)) {
-      box.textContent=`Status retornado: ${video.status||"desconhecido"}.`;
-      return;
+
+    if(status==="failed"){
+      throw new Error(d.error||d.error_message||"A Vaideo não conseguiu gerar o vídeo.");
     }
   }
-  box.textContent="A renderização ainda está em andamento. Recarregue mais tarde ou consulte o projeto na sua conta Vivideo.";
-  $("status").textContent="Aguardando além do tempo inicial. O pedido pode continuar processando na Vivideo.";
+  throw new Error("A geração está demorando. Consulte seus vídeos na Vaideo antes de tentar novamente.");
 }
-carregarConta();
+
 carregarVozes();
 </script>
 </body>
