@@ -15,6 +15,8 @@ button{padding:13px;border:0;border-radius:9px;background:#ee4d2d;color:white;fo
 button:disabled{opacity:.5}
 .small{color:#777;font-size:13px}
 video{width:100%;border-radius:10px;margin-top:12px}
+#previas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+#previas img{width:100%;height:110px;object-fit:cover;border-radius:8px}
 </style>
 </head>
 <body>
@@ -25,12 +27,21 @@ video{width:100%;border-radius:10px;margin-top:12px}
 <main>
 <section class="card">
 <h3>① Adicionar produto</h3>
+
 <label>Nome do produto</label>
 <input id="produto" placeholder="Ex.: Tênis feminino">
+
 <label>Descrição e benefícios</label>
 <textarea id="descricao" rows="4" placeholder="Descreva o produto e seus benefícios reais"></textarea>
+
 <label>Link da Shopee (opcional)</label>
 <input id="link" placeholder="Cole o link do produto">
+
+<label>Fotos reais do produto (até 5)</label>
+<input id="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+<p class="small">Escolha até 5 fotos JPG, PNG ou WEBP. Máximo de 5 MB por foto.</p>
+<div id="previas"></div>
+
 <label>Estilo do vídeo</label>
 <select id="estilo">
 <option>Comercial e persuasivo</option>
@@ -38,48 +49,108 @@ video{width:100%;border-radius:10px;margin-top:12px}
 <option>Demonstração do produto</option>
 <option>Dinâmico e viral</option>
 </select>
+
 <label>Voz da narração</label>
 <select id="voz">
 <option value="">Carregando vozes...</option>
 </select>
+
 <button id="gerar" onclick="criar()">✨ Gerar 1 vídeo</button>
 <p class="small" id="status">Pronto para começar.</p>
 </section>
+
 <section class="card">
 <h3>② Seu vídeo</h3>
 <div id="resultado">Seu vídeo aparecerá aqui.</div>
 </section>
+
 <section class="card">
 <h3>③ Publicação</h3>
 <p class="small">Assista ao vídeo, aprove e publique manualmente na Shopee.</p>
 </section>
 </main>
+
 <script>
 const $=id=>document.getElementById(id);
 let carregando=false;
+let urlsPrevias=[];
+
+$("fotos").addEventListener("change",()=>{
+  urlsPrevias.forEach(url=>URL.revokeObjectURL(url));
+  urlsPrevias=[];
+  $("previas").innerHTML="";
+
+  const arquivos=Array.from($("fotos").files);
+
+  if(arquivos.length>5){
+    alert("Escolha no máximo 5 fotos.");
+    $("fotos").value="";
+    return;
+  }
+
+  for(const arquivo of arquivos){
+    if(!["image/jpeg","image/png","image/webp"].includes(arquivo.type)){
+      alert("Use somente fotos JPG, PNG ou WEBP.");
+      $("fotos").value="";
+      $("previas").innerHTML="";
+      return;
+    }
+
+    if(arquivo.size>5*1024*1024){
+      alert("Cada foto pode ter no máximo 5 MB.");
+      $("fotos").value="";
+      $("previas").innerHTML="";
+      return;
+    }
+
+    const url=URL.createObjectURL(arquivo);
+    urlsPrevias.push(url);
+
+    const img=document.createElement("img");
+    img.src=url;
+    img.alt="Foto do produto";
+    $("previas").appendChild(img);
+  }
+});
 
 async function carregarVozes(){
   try{
     const r=await fetch("/api/voices?language=pt");
     const data=await r.json();
     if(!r.ok) throw new Error(data.error||"Erro ao carregar vozes");
+
     const vozes=Array.isArray(data)?data:(data.voices||data.data||[]);
     $("voz").innerHTML="";
-    const feminina=vozes.filter(v=>
-      /female|feminina|mulher/i.test(
-        String(v.gender||v.name||v.label||"")
-      )
+
+    const francisca=vozes.find(v=>
+      v.id==="pt-BR-FranciscaNeural"
     );
-    const lista=feminina.length?feminina:vozes;
-    lista.forEach(v=>{
-      const id=v.id||v.voice_id||v.value;
-      if(!id)return;
+
+    if(francisca){
       const op=document.createElement("option");
-      op.value=id;
-      op.textContent=v.name||v.label||id;
+      op.value=francisca.id;
+      op.textContent="Francisca (feminina brasileira)";
       $("voz").appendChild(op);
-    });
-    if(!lista.length){
+    }else{
+      const feminina=vozes.filter(v=>
+        /female|feminina|mulher/i.test(
+          String(v.gender||v.name||v.label||"")
+        )
+      );
+
+      const lista=feminina.length?feminina:vozes;
+
+      lista.forEach(v=>{
+        const id=v.id||v.voice_id||v.value;
+        if(!id)return;
+        const op=document.createElement("option");
+        op.value=id;
+        op.textContent=v.name||v.label||id;
+        $("voz").appendChild(op);
+      });
+    }
+
+    if(!$("voz").options.length){
       $("voz").innerHTML='<option value="">Voz padrão</option>';
     }
   }catch(e){
@@ -89,14 +160,23 @@ async function carregarVozes(){
 
 async function criar(){
   if(carregando)return;
+
   const produto=$("produto").value.trim();
   const descricao=$("descricao").value.trim();
+  const fotos=Array.from($("fotos").files);
+
   if(!produto){
     alert("Digite o nome do produto.");
     return;
   }
+
   if(!descricao){
     alert("Descreva o produto e seus benefícios.");
+    return;
+  }
+
+  if(fotos.length>5){
+    alert("Escolha no máximo 5 fotos.");
     return;
   }
 
@@ -111,23 +191,25 @@ Produto: ${produto}.
 Descrição fornecida: ${descricao}.
 Estilo: ${$("estilo").value}.
 Idioma: português brasileiro.
-Use narração natural e persuasiva, imagens adequadas ao produto, música e legendas.
+Use narração natural e persuasiva, música e legendas.
 Não invente características, preços, descontos ou resultados.
 Apresente os benefícios informados e termine convidando o público a conhecer o produto.`;
 
   try{
+    const formulario=new FormData();
+    formulario.append("prompt",prompt);
+    formulario.append("duration_sec","30");
+    formulario.append("voice",$("voz").value||"pt-BR-FranciscaNeural");
+    formulario.append("subtitles","true");
+    formulario.append("ai_images","false");
+
+    fotos.forEach(foto=>{
+      formulario.append("fotos",foto);
+    });
+
     const resposta=await fetch("/api/videos",{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        prompt,
-        duration_sec:30,
-        aspect_ratio:"9:16",
-        language:"pt",
-        voice:$("voz").value||undefined,
-        subtitles:true,
-        ai_images:false
-      })
+      body:formulario
     });
 
     const dados=await resposta.json();
@@ -138,6 +220,7 @@ Apresente os benefícios informados e termine convidando o público a conhecer o
 
     $("status").textContent="Vídeo enviado! Aguardando renderização...";
     await acompanhar(id);
+
   }catch(e){
     $("status").textContent="Não foi possível gerar o vídeo.";
     $("resultado").textContent=e.message;
@@ -148,10 +231,12 @@ Apresente os benefícios informados e termine convidando o público a conhecer o
 }
 
 async function acompanhar(id){
-  for(let tentativa=0;tentativa<32;tentativa++){
+  for(let tentativa=0;tentativa<40;tentativa++){
     await new Promise(resolve=>setTimeout(resolve,15000));
+
     const r=await fetch("/api/videos/"+encodeURIComponent(id));
     const d=await r.json();
+
     if(!r.ok)throw new Error(d.error||"Erro ao consultar vídeo");
 
     const status=String(d.status||"").toLowerCase();
@@ -160,12 +245,15 @@ async function acompanhar(id){
     if(status==="completed"){
       const url=d.video_url||d.url;
       if(!url)throw new Error("Vídeo concluído, mas o endereço do MP4 não foi informado.");
+
       $("resultado").innerHTML="";
+
       const player=document.createElement("video");
       player.controls=true;
       player.playsInline=true;
       player.src=url;
       $("resultado").appendChild(player);
+
       const link=document.createElement("a");
       link.href=url;
       link.target="_blank";
@@ -173,7 +261,8 @@ async function acompanhar(id){
       link.style.display="block";
       link.style.marginTop="12px";
       $("resultado").appendChild(link);
-      $("status").textContent="Vídeo concluído! Assista e aprove.";
+
+      $("status").textContent="Vídeo final concluído! Assista e aprove.";
       return;
     }
 
@@ -181,6 +270,7 @@ async function acompanhar(id){
       throw new Error(d.error||d.error_message||"A Vaideo não conseguiu gerar o vídeo.");
     }
   }
+
   throw new Error("A geração está demorando. Consulte seus vídeos na Vaideo antes de tentar novamente.");
 }
 
